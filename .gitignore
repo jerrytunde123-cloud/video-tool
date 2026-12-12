@@ -1,0 +1,13 @@
+# Runtime data: uploads, renders, temp work and the generated sound bank.
+# These are recreated on first run and can be very large.
+data/
+
+# Generated QA render output
+qa/
+
+# Logs and local overrides
+*.log
+server.log
+.env
+.DS_Store
+node_modules/

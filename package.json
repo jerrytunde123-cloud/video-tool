@@ -1,0 +1,13 @@
+{
+  "name": "restyle-studio",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Local-first video studio: standardise, stylise, caption, score and generate video on-device with ffmpeg, plus a licenced sound bank and YouTube publish kit.",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node scripts/e2e.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "engines": { "node": ">=18" }
+}

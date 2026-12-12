@@ -1,1 +1,271 @@
-# video-tool
+# Restyle Studio
+
+A local-first video studio that standardises, restyles and generates video from
+footage, images and text. Runs entirely on your device — Node.js plus ffmpeg, no
+cloud, no accounts, no uploads leaving the machine.
+
+---
+
+## Read this first: what this app will *not* do
+
+You asked for something that "beats YouTube copyright infringement policy".
+This app does not do that, and no honest tool can.
+
+**Why:** YouTube's Content ID compares audio and video fingerprints against a
+database owned by rights holders. Re-encoding, pitch-shifting, mirroring,
+cropping, speed changes or adding noise do not change who owns the underlying
+work. Those tricks are what people mean by "beating Content ID" — and they are
+still infringement. Deliberately engineering around a detection system can
+aggravate a claim into a strike, a terminated channel or a DMCA claim, because
+it shows intent.
+
+**What actually keeps a channel publishable:**
+
+1. Publish footage you shot, or footage with a written licence.
+2. Use music you are licensed to use. The beds in this app are generated locally
+   and released CC0.
+3. Add genuine transformation — your commentary, analysis, criticism. Whether
+   that is fair use is a legal question, not a filter setting.
+4. Keep records. Every render here writes a manifest with a hash of each input
+   and the rights declaration you gave.
+5. Check with the platform's own copyright tools before you publish.
+
+So the app is built the other way around: **it transforms material you are
+allowed to use, and it generates original material.** It will not launder
+someone else's video.
+
+---
+
+## What it does
+
+| Mode | Input | Output |
+| --- | --- | --- |
+| **Restyle** | Your video | Standardised MP4: reframe, colour-normalise, denoise, stabilise, loudness-normalised to −14 LUFS, burned-in captions, optional music, voiceover, SFX and watermark |
+| **Text → video** | A script | Captioned kinetic-typography video on generated gradient scenes, auto-scored |
+| **Images → video** | Stills | Ken Burns motion (zoom/pan), fades, music, optional narration and watermark |
+| **Toon / stylise** | Your video | Flat cel-shaded posterised look, two intensities |
+| **Style match** | Your footage + a reference | Applies the reference's aspect, frame rate, colour statistics, loudness and cut rhythm to *your* clip |
+| **Thumbnails** | A finished video | 1–6 headline variants as 1280×720 PNGs |
+
+Every mode shares one render engine: deterministic ffmpeg filter graphs, built
+from the options you pick, so a render can always be reproduced. Renders queue
+and run one at a time, so you can stack a long-form export, a Short and a
+thumbnail pass without babysitting the process.
+
+### Length: 5 seconds to 120 minutes
+
+Every recipe accepts a length between **5 seconds and 120 minutes (7,200 s)**.
+Restyle, Toon and Style match default to the whole clip; Text and Images accept a
+target length; Images lengthens each still automatically when the target needs
+more time than 600 frames would cover. The server rejects anything outside the
+range with `DURATION_RANGE`, rather than silently truncating.
+
+Format presets on each panel switch between **Shorts (9:16, 30 s)**,
+**Long-form (16:9, 10 min)** and **Square (1:1, 60 s)** in one tap.
+
+### Captions and subtitles
+
+Restyle accepts either a pasted script (auto-timed and distributed across the
+clip) or an imported **SRT/VTT** file. Imported cues are burned into the video
+with their original timings and are exported again from the publish kit as SRT,
+VTT and ASS. Parsing happens in the browser; the subtitle file is never uploaded.
+
+### Sound bank
+
+The **Sound bank** tab is a persistent, local audio library:
+
+- upload music, SFX, voice or ambience; each asset gets duration, LUFS, true-peak,
+  channel count and sample rate measured on import
+- category, licence, tags and notes on every asset
+- search and filter, preview in the browser, rename, change licence, delete
+- the three generated CC0 beds appear automatically as read-only assets
+- bank sounds are selectable in every music picker (`lib:<asset-id>`), in the SFX
+  cue builder and as voiceover sources
+- every render manifest records the bank asset's name and SHA-256
+
+Uploaded audio is stored under `data/library/` with metadata in
+`data/library.json`. Nothing leaves the device.
+
+
+### Style match — what it copies and what it never touches
+
+It measures the reference with `ffprobe`, scene-change detection,
+`signalstats`/frame sampling and `loudnorm`:
+
+- resolution, aspect ratio, frame rate
+- timestamps of hard cuts → average shot length and cuts-per-minute
+- average colour, palette and saturation
+- integrated loudness (LUFS)
+
+(The matched loudness is clamped to −16…−12 LUFS so a quiet reference cannot
+make your upload quiet.)
+
+It then applies those numbers to **your** footage: same aspect and fps, a graded
+colour balance pulled toward the reference's statistics, audio normalised to the
+reference's loudness, and optionally a re-cut of your own clip into shots that
+match the reference's rhythm.
+
+It never extracts a single frame, audio sample or clip from the reference. The
+reference is only ever measured. Feeding it someone else's video gives you a
+style recipe for your own footage — not their footage.
+
+This is a heuristic, not a neural style transfer. It matches *grammar* (pacing,
+colour, loudness), not *content*.
+
+---
+
+## Requirements
+
+- Node.js 18+ (tested on 26)
+- ffmpeg with `libx264`, `aac`, `drawtext`/`freetype`, `gradients`, `subtitles`
+- A font file for captions (Android system fonts are auto-detected)
+
+On Termux:
+
+```bash
+pkg install nodejs ffmpeg
+```
+
+Verify:
+
+```bash
+ffmpeg -hide_banner -filters | grep -E "drawtext|gradients"
+ffmpeg -hide_banner -encoders | grep libx264
+```
+
+## Run
+
+```bash
+cd restyle-studio
+node server.mjs
+```
+
+Open <http://localhost:8787>. To use it from another device on the same Wi-Fi,
+open `http://<phone-ip>:8787`.
+
+Environment variables:
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `PORT` | `8787` | HTTP port |
+| `HOST` | `0.0.0.0` | Bind address |
+| `FFMPEG_BIN` / `FFPROBE_BIN` | `ffmpeg` / `ffprobe` | Binary overrides |
+| `CAPTION_FONT` | auto | Path to a `.ttf` for captions |
+
+## Privacy and storage
+
+Everything lives under `data/`:
+
+```
+data/uploads/     raw inputs
+data/renders/     finished MP4s/PNGs + <job>.rights.json manifests
+data/music/       generated CC0 music beds
+data/library/     sound-bank audio
+data/library.json sound-bank metadata
+data/jobs.json    job history
+```
+
+There are no outbound network calls. Delete `data/` to reset.
+
+## Rights gate and provenance
+
+A render is refused until you make a rights declaration in the app (own footage,
+licence, CC0, CC BY, public domain). The declaration is stored with each render
+alongside SHA-256 hashes of every input, in `<job>.rights.json`. That file is a
+record of what *you* asserted — it is not a licence and has no legal force.
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| `GET` | `/api/capabilities` | ffmpeg version, encoder, filters, fonts, music beds, sound bank, length limits |
+| `POST` | `/api/upload?name=<file>` | Raw-body upload, returns `{ id, name, size, kind, probe }` |
+| `GET` | `/api/library` | Sound bank: assets, categories, licences, counts |
+| `POST` | `/api/library` | Add a sound from an existing audio upload (`{ uploadId, name, category, licence, tags, notes }`) |
+| `PATCH` | `/api/library/:id` | Rename, recategorise, change licence/tags/notes |
+| `DELETE` | `/api/library/:id` | Remove a sound (generated beds are read-only) |
+| `GET` | `/api/library/:id/audio` | Stream a bank sound |
+| `POST` | `/api/jobs` | Create a render job (requires `rights.attested`) |
+| `GET` | `/api/jobs` | List jobs |
+| `GET` | `/api/jobs/:id` | Job status, progress, log |
+| `DELETE` | `/api/jobs/:id` | Delete a job, its render(s) and manifest |
+| `GET` | `/api/render/:id` | Rendered MP4/PNG (supports Range; `?download` to attach) |
+| `GET` | `/api/thumb/:id/:n` | Thumbnail PNG variant 1–6 |
+| `GET` | `/api/jobs/:id/subs?format=srt\|vtt\|ass` | Caption export |
+| `GET` | `/api/jobs/:id/qc` | Duration, frame size, fps, LUFS, true peak |
+| `GET` | `/api/jobs/:id/package` | Publish kit: title options, description, tags, hashtags, chapters, subtitle links, thumbnails |
+| `POST` | `/api/metadata` | Standalone title/description/tags/chapters generator from a script |
+| `GET` | `/api/manifest/:id` | Rights manifest for a render |
+| `POST` | `/api/analyze/:uploadId` | Reference style profile |
+
+Job types: `standardize`, `text2video`, `image2video`, `toon`, `stylematch`,
+`thumbnail`. Audio/overlay inputs may be an upload id, `bed:<file>` or
+`lib:<asset-id>`. `options.sfx` is `[{ id, at, gain }]` (up to 8 cues).
+`options.cues` is `[{ start, end, text }]` for imported captions (up to 2,000).
+
+
+Example:
+
+```bash
+ID=$(curl -s -X POST --data-binary @clip.mp4 \
+  "http://localhost:8787/api/upload?name=clip.mp4" | jq -r .id)
+
+curl -s -X POST http://localhost:8787/api/jobs \
+  -H 'content-type: application/json' \
+  -d "{\"type\":\"standardize\",\"inputs\":{\"source\":\"$ID\"},
+       \"options\":{\"aspect\":\"9:16\",\"res\":\"1080\",\"fit\":\"crop\"},
+       \"rights\":{\"attested\":true,\"license\":\"own\"}}"
+```
+
+## File map
+
+```
+server.mjs           HTTP server, uploads, job queue, rights gate, manifests
+lib/ffmpeg.mjs       ffmpeg/ffprobe wrappers, capability detection, progress
+lib/pipeline.mjs     all six render recipes, captions, QC, subtitle export
+lib/refstyle.mjs     reference measurement (cuts, colour, loudness)
+lib/beds.mjs         locally synthesised CC0 music beds
+lib/library.mjs      sound bank: audio analysis, metadata, persistence
+lib/providers.mjs    extension point for external generative models
+public/              UI (no build step, plain HTML/CSS/JS)
+scripts/e2e.mjs      end-to-end test: all modes, bank, subs, QC, kit
+scripts/verify.mjs   rights gate, duration bounds, manifests, pacing, streams
+```
+
+## Testing
+
+With the server running:
+
+```bash
+node scripts/e2e.mjs      # renders every mode + sound bank/toolkit checks
+node scripts/verify.mjs   # rights gate, duration bounds, manifests, pacing
+```
+
+Both print a pass/fail line per check. `test-assets/` holds small synthetic
+clips and stills; nothing copyrighted. Long renders are configurable but the
+tests stay short (5–18 seconds) so a full run finishes in a few minutes.
+
+## Generative providers
+
+The built-in text mode is typography — real, deterministic, no model. Neural
+text-to-video, image animation and 3D characters need a hosted model.
+
+`lib/providers.mjs` defines the interface and ships disabled. To wire one up,
+implement `generateVideo()` there and call it from `renderJob()` in
+`lib/pipeline.mjs`. You are responsible for that provider's licence and for the
+rights to whatever it produces.
+
+## Troubleshooting
+
+**"engine unavailable"** — ffmpeg is not on `PATH`. `pkg install ffmpeg`.
+
+**Captions missing** — the font could not be found. Set `CAPTION_FONT` to a real
+`.ttf` path. Check `GET /api/capabilities` for the detected font.
+
+**Uploads fail on Android** — files chosen from other apps may be scoped-storage
+placeholders. Copy them into `~/` first, then upload.
+
+**Renders are slow** — everything is CPU. 720p is roughly 2–4× faster than 1080p.
+Stylise is the heaviest mode (per-frame filters).
+
+**Port already in use** — `PORT=8788 node server.mjs`.

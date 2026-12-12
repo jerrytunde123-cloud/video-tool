@@ -1,0 +1,742 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Restyle Studio</title>
+<link rel="stylesheet" href="/style.css" />
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%237CF7C8'/><text x='50' y='72' font-size='62' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='%230A0C10'>R</text></svg>" />
+</head>
+<body>
+<div class="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="logo">R</div>
+      <div class="brand-text">
+        <h1>Restyle Studio</h1>
+        <p>local render engine</p>
+      </div>
+    </div>
+
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-tab="restyle"><span class="ni">◧</span> Restyle</button>
+      <button class="nav-item" data-tab="text"><span class="ni">✎</span> Text → video</button>
+      <button class="nav-item" data-tab="images"><span class="ni">▤</span> Images → video</button>
+      <button class="nav-item" data-tab="toon"><span class="ni">◈</span> Toon / stylize</button>
+      <button class="nav-item" data-tab="match"><span class="ni">⇄</span> Style match</button>
+      <button class="nav-item" data-tab="thumbs"><span class="ni">▦</span> Thumbnails &amp; kit</button>
+      <div class="nav-sep"></div>
+      <button class="nav-item" data-tab="sounds"><span class="ni">♪</span> Sound bank</button>
+      <button class="nav-item" data-tab="library"><span class="ni">§</span> Library &amp; rights</button>
+    </nav>
+
+    <div class="side-foot">
+      <div class="caps" id="caps"><span class="dot wait"></span> checking engine…</div>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <h2 id="tab-title">Restyle</h2>
+        <p id="tab-sub">One-pass standardisation: frame, grade, denoise, loudness, captions.</p>
+      </div>
+      <div class="top-actions">
+        <span class="pill" id="rights-pill">no rights declared</span>
+        <button class="btn ghost sm" id="open-rights">Rights</button>
+      </div>
+    </header>
+
+    <div class="panels" id="panels">
+
+      <!-- ============ RESTYLE ============ -->
+      <section class="panel active" data-panel="restyle">
+        <label class="drop" data-drop="restyle-source">
+          <input type="file" hidden accept="video/*" data-input="restyle-source" />
+          <span class="drop-icon">⇪</span>
+          <span class="drop-title">Drop a video, or tap to choose</span>
+          <span class="drop-sub">mp4 · mov · webm · mkv — stays on this device</span>
+          <span class="drop-file" data-file="restyle-source"></span>
+        </label>
+        <div class="upload-bar hidden" data-progress="restyle-source"><i></i></div>
+
+        <div class="chip-row format-row">
+          <button type="button" class="chip" data-format="short">Shorts · 9:16 · 30s</button>
+          <button type="button" class="chip" data-format="long">Long-form · 16:9 · 10m</button>
+          <button type="button" class="chip" data-format="square">Square · 1:1 · 60s</button>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label>Aspect</label>
+            <select id="r-aspect">
+              <option value="original">Keep original</option>
+              <option value="16:9" selected>16:9 landscape</option>
+              <option value="9:16">9:16 vertical</option>
+              <option value="1:1">1:1 square</option>
+              <option value="4:5">4:5 portrait</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Resolution</label>
+            <select id="r-res"><option value="1080" selected>1080</option><option value="720">720</option></select>
+          </div>
+          <div class="field">
+            <label>Framing</label>
+            <select id="r-fit"><option value="pad" selected>Fit (letterbox)</option><option value="crop">Fill (crop)</option></select>
+          </div>
+          <div class="field">
+            <label>Frame rate</label>
+            <select id="r-fps"><option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Captions <span class="hint">paste your script — auto-timed and burned in</span></label>
+          <textarea id="r-captions" rows="4" placeholder="Paste the narration or subtitle text. Lines are distributed across the clip and rendered with a soft fade."></textarea>
+          <div class="sub-import">
+            <label class="btn ghost sm filebtn">Import SRT / VTT<input type="file" hidden accept=".srt,.vtt,text/plain" data-subfile /></label>
+            <button type="button" class="btn ghost sm hidden" id="r-sub-clear">Clear imported cues</button>
+            <span class="muted sm" id="r-sub-status"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Clip length <span class="hint">5 seconds – 120 minutes</span></div>
+          <div class="chip-row" data-presets="r-length">
+            <button type="button" class="chip" data-sec="0">Full clip</button>
+            <button type="button" class="chip" data-sec="15">15s</button>
+            <button type="button" class="chip" data-sec="30">30s</button>
+            <button type="button" class="chip" data-sec="60">1m</button>
+            <button type="button" class="chip" data-sec="300">5m</button>
+            <button type="button" class="chip" data-sec="600">10m</button>
+            <button type="button" class="chip" data-sec="1800">30m</button>
+            <button type="button" class="chip" data-sec="3600">60m</button>
+            <button type="button" class="chip" data-sec="7200">120m</button>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Start at <span class="hint">seconds</span></label>
+              <input type="number" id="r-start" min="0" step="0.1" value="0" />
+            </div>
+            <div class="field">
+              <label>Duration <span class="hint" data-len-out="r-length">full clip</span></label>
+              <input type="number" id="r-length" min="5" max="7200" step="1" placeholder="auto" data-len />
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Audio</div>
+          <div class="grid2">
+            <div class="field">
+              <label>Track</label>
+              <select id="r-audio">
+                <option value="original" selected>Keep original (normalised)</option>
+                <option value="music-only">Replace with music</option>
+                <option value="mute">Silent</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Music bed / bank sound</label>
+              <select id="r-music" data-beds></select>
+            </div>
+          </div>
+          <div class="field">
+            <label>Target loudness <b data-out="r-loudness">−14 LUFS</b></label>
+            <input type="range" id="r-loudness" min="-20" max="-9" step="0.5" value="-14" data-out-range />
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Voice, SFX &amp; branding</div>
+          <div class="split">
+            <label class="drop mini" data-drop="restyle-voice">
+              <input type="file" hidden accept="audio/*" data-input="restyle-voice" />
+              <span class="drop-title">Voiceover</span>
+              <span class="drop-sub">mixed and ducked under music</span>
+              <span class="drop-file" data-file="restyle-voice"></span>
+            </label>
+            <label class="drop mini" data-drop="restyle-logo">
+              <input type="file" hidden accept="image/*" data-input="restyle-logo" />
+              <span class="drop-title">Logo / watermark</span>
+              <span class="drop-sub">png with transparency works best</span>
+              <span class="drop-file" data-file="restyle-logo"></span>
+            </label>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Watermark position</label>
+              <select id="r-logo-pos">
+                <option value="br" selected>Bottom right</option>
+                <option value="bl">Bottom left</option>
+                <option value="tr">Top right</option>
+                <option value="tl">Top left</option>
+                <option value="center">Centre</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Watermark size <b data-out="r-logo-scale">14%</b></label>
+              <input type="range" id="r-logo-scale" min="4" max="40" step="1" value="14" data-out-range />
+            </div>
+          </div>
+          <div class="sfx-builder">
+            <div class="row-head"><span>Sound-effect cues</span><button type="button" class="btn ghost sm" id="r-sfx-add">+ Add cue</button></div>
+            <div id="r-sfx-rows" class="sfx-rows"><p class="muted sm">Add sounds in the Sound bank, then place them on the timeline.</p></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Clean-up</div>
+          <div class="toggles">
+            <label class="check"><input type="checkbox" id="r-denoise" checked /><span>Denoise</span></label>
+            <label class="check"><input type="checkbox" id="r-stabilize" /><span>Stabilise</span></label>
+            <label class="check"><input type="checkbox" id="r-grade" checked /><span>Colour grade</span></label>
+          </div>
+        </div>
+
+        <div class="submit-row">
+          <button class="btn primary" data-render="standardize">Render restyle</button>
+          <span class="muted" data-note></span>
+        </div>
+      </section>
+
+      <!-- ============ TEXT ============ -->
+      <section class="panel" data-panel="text">
+        <div class="chip-row format-row">
+          <button type="button" class="chip" data-format="short">Shorts · 9:16 · 30s</button>
+          <button type="button" class="chip" data-format="long">Long-form · 16:9 · 10m</button>
+          <button type="button" class="chip" data-format="square">Square · 1:1 · 60s</button>
+        </div>
+        <div class="field">
+          <label>Script <span class="hint">blank lines separate scenes</span></label>
+          <textarea id="t-script" rows="8" placeholder="The ocean holds ninety-seven percent of the planet's water.
+
+But less than one percent of it is fresh.
+
+Here is how that tiny fraction keeps us alive."></textarea>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>Aspect</label>
+            <select id="t-aspect"><option value="9:16" selected>9:16 vertical</option><option value="16:9">16:9 landscape</option><option value="1:1">1:1 square</option><option value="4:5">4:5 portrait</option></select>
+          </div>
+          <div class="field">
+            <label>Resolution</label>
+            <select id="t-res"><option value="1080" selected>1080</option><option value="720">720</option></select>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">Length <span class="hint">5 seconds – 120 minutes</span></div>
+          <div class="chip-row" data-presets="t-duration">
+            <button type="button" class="chip" data-sec="15">15s</button>
+            <button type="button" class="chip" data-sec="30">30s</button>
+            <button type="button" class="chip" data-sec="60">1m</button>
+            <button type="button" class="chip" data-sec="300">5m</button>
+            <button type="button" class="chip" data-sec="600">10m</button>
+            <button type="button" class="chip" data-sec="1800">30m</button>
+            <button type="button" class="chip" data-sec="3600">60m</button>
+            <button type="button" class="chip" data-sec="7200">120m</button>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Duration <span class="hint" data-len-out="t-duration">0:30</span></label>
+              <input type="number" id="t-duration" min="5" max="7200" step="1" value="30" data-len />
+            </div>
+            <div class="field">
+              <label>Loudness <b data-out="t-loudness">−14 LUFS</b></label>
+              <input type="range" id="t-loudness" min="-20" max="-9" step="0.5" value="-14" data-out-range />
+            </div>
+          </div>
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label>Music bed / bank sound</label>
+            <select id="t-music" data-beds></select>
+          </div>
+        </div>
+        <div class="split">
+          <label class="drop mini" data-drop="text-voice">
+            <input type="file" hidden accept="audio/*" data-input="text-voice" />
+            <span class="drop-title">Voiceover <span class="hint">optional</span></span>
+            <span class="drop-sub">read the script over the typography</span>
+            <span class="drop-file" data-file="text-voice"></span>
+          </label>
+          <label class="drop mini" data-drop="text-logo">
+            <input type="file" hidden accept="image/*" data-input="text-logo" />
+            <span class="drop-title">Logo / watermark <span class="hint">optional</span></span>
+            <span class="drop-sub">brand every frame</span>
+            <span class="drop-file" data-file="text-logo"></span>
+          </label>
+        </div>
+        <p class="note">Kinetic typography on generated gradient scenes — no stock footage, nothing to license.</p>
+        <div class="submit-row">
+          <button class="btn primary" data-render="text2video">Render text video</button>
+          <span class="muted" data-note></span>
+        </div>
+      </section>
+
+      <!-- ============ IMAGES ============ -->
+      <section class="panel" data-panel="images">
+        <div class="chip-row format-row">
+          <button type="button" class="chip" data-format="short">Shorts · 9:16 · 30s</button>
+          <button type="button" class="chip" data-format="long">Long-form · 16:9 · 10m</button>
+          <button type="button" class="chip" data-format="square">Square · 1:1 · 60s</button>
+        </div>
+        <label class="drop" data-drop="images-source">
+          <input type="file" hidden accept="image/*" multiple data-input="images-source" />
+          <span class="drop-icon">▤</span>
+          <span class="drop-title">Drop images, or tap to choose</span>
+          <span class="drop-sub">jpg · png · webp — up to 600 frames</span>
+          <span class="drop-file" data-file="images-source"></span>
+        </label>
+        <div class="upload-bar hidden" data-progress="images-source"><i></i></div>
+        <div class="thumbs" id="image-thumbs"></div>
+
+        <div class="grid2">
+          <div class="field">
+            <label>Seconds per image <b data-out="i-per">4s</b></label>
+            <input type="range" id="i-per" min="1.5" max="12" step="0.5" value="4" data-out-range />
+          </div>
+          <div class="field">
+            <label>Aspect</label>
+            <select id="i-aspect"><option value="16:9" selected>16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option><option value="4:5">4:5</option></select>
+          </div>
+          <div class="field">
+            <label>Resolution</label>
+            <select id="i-res"><option value="1080" selected>1080</option><option value="720">720</option></select>
+          </div>
+          <div class="field">
+            <label>Music bed / bank sound</label>
+            <select id="i-music" data-beds></select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Target length <span class="hint">optional · 5 seconds – 120 minutes</span></div>
+          <div class="chip-row" data-presets="i-target">
+            <button type="button" class="chip" data-sec="0">Auto</button>
+            <button type="button" class="chip" data-sec="15">15s</button>
+            <button type="button" class="chip" data-sec="30">30s</button>
+            <button type="button" class="chip" data-sec="60">1m</button>
+            <button type="button" class="chip" data-sec="300">5m</button>
+            <button type="button" class="chip" data-sec="1800">30m</button>
+            <button type="button" class="chip" data-sec="3600">60m</button>
+            <button type="button" class="chip" data-sec="7200">120m</button>
+          </div>
+          <div class="field">
+            <label>Duration <span class="hint" data-len-out="i-target">auto from frames</span></label>
+            <input type="number" id="i-target" min="5" max="7200" step="1" placeholder="auto" data-len />
+          </div>
+        </div>
+
+        <div class="split">
+          <label class="drop mini" data-drop="images-voice">
+            <input type="file" hidden accept="audio/*" data-input="images-voice" />
+            <span class="drop-title">Voiceover <span class="hint">optional</span></span>
+            <span class="drop-sub">narration over the slideshow</span>
+            <span class="drop-file" data-file="images-voice"></span>
+          </label>
+          <label class="drop mini" data-drop="images-logo">
+            <input type="file" hidden accept="image/*" data-input="images-logo" />
+            <span class="drop-title">Logo / watermark <span class="hint">optional</span></span>
+            <span class="drop-sub">brand every frame</span>
+            <span class="drop-file" data-file="images-logo"></span>
+          </label>
+        </div>
+
+        <div class="submit-row">
+          <button class="btn primary" data-render="image2video">Render image video</button>
+          <span class="muted" data-note></span>
+        </div>
+      </section>
+
+      <!-- ============ TOON ============ -->
+      <section class="panel" data-panel="toon">
+        <label class="drop" data-drop="toon-source">
+          <input type="file" hidden accept="video/*" data-input="toon-source" />
+          <span class="drop-icon">◈</span>
+          <span class="drop-title">Drop the footage to stylise</span>
+          <span class="drop-sub">Flat cel-shaded look, rendered frame by frame</span>
+          <span class="drop-file" data-file="toon-source"></span>
+        </label>
+        <div class="upload-bar hidden" data-progress="toon-source"><i></i></div>
+
+        <div class="chip-row format-row">
+          <button type="button" class="chip" data-format="short">Shorts · 9:16 · 30s</button>
+          <button type="button" class="chip" data-format="long">Long-form · 16:9 · 10m</button>
+          <button type="button" class="chip" data-format="square">Square · 1:1 · 60s</button>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label>Look</label>
+            <select id="k-look"><option value="toon" selected>Toon — flat cel</option><option value="comic">Comic — bold</option></select>
+          </div>
+          <div class="field">
+            <label>Aspect</label>
+            <select id="k-aspect"><option value="auto" selected>Match source</option><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option></select>
+          </div>
+          <div class="field">
+            <label>Resolution</label>
+            <select id="k-res"><option value="1080" selected>1080</option><option value="720">720</option></select>
+          </div>
+          <div class="field">
+            <label>Audio</label>
+            <select id="k-audio"><option value="original" selected>Keep original</option><option value="music-only">Replace with music</option><option value="mute">Silent</option></select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Music bed / bank sound</label>
+          <select id="k-music" data-beds></select>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Clip length <span class="hint">5 seconds – 120 minutes</span></div>
+          <div class="chip-row" data-presets="k-length">
+            <button type="button" class="chip" data-sec="0">Full clip</button>
+            <button type="button" class="chip" data-sec="15">15s</button>
+            <button type="button" class="chip" data-sec="30">30s</button>
+            <button type="button" class="chip" data-sec="60">1m</button>
+            <button type="button" class="chip" data-sec="300">5m</button>
+            <button type="button" class="chip" data-sec="1800">30m</button>
+            <button type="button" class="chip" data-sec="7200">120m</button>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Start at <span class="hint">seconds</span></label>
+              <input type="number" id="k-start" min="0" step="0.1" value="0" />
+            </div>
+            <div class="field">
+              <label>Duration <span class="hint" data-len-out="k-length">full clip</span></label>
+              <input type="number" id="k-length" min="5" max="7200" step="1" placeholder="auto" data-len />
+            </div>
+          </div>
+        </div>
+
+        <label class="drop mini" data-drop="toon-logo">
+          <input type="file" hidden accept="image/*" data-input="toon-logo" />
+          <span class="drop-title">Logo / watermark <span class="hint">optional</span></span>
+          <span class="drop-sub">overlaid after stylising</span>
+          <span class="drop-file" data-file="toon-logo"></span>
+        </label>
+
+        <p class="note">This is a deterministic posterise-and-grade pass, not a generative model. True 3D character animation needs a video model provider — see <button class="link" data-goto="library">Library</button>.</p>
+        <div class="submit-row">
+          <button class="btn primary" data-render="toon">Render toon</button>
+          <span class="muted" data-note></span>
+        </div>
+      </section>
+
+      <!-- ============ MATCH ============ -->
+      <section class="panel" data-panel="match">
+        <div class="split">
+          <label class="drop" data-drop="match-source">
+            <input type="file" hidden accept="video/*" data-input="match-source" />
+            <span class="drop-icon">▣</span>
+            <span class="drop-title">Your footage</span>
+            <span class="drop-sub">The clip you will publish</span>
+            <span class="drop-file" data-file="match-source"></span>
+          </label>
+          <label class="drop" data-drop="match-ref">
+            <input type="file" hidden accept="video/*" data-input="match-ref" />
+            <span class="drop-icon">⇄</span>
+            <span class="drop-title">Reference style</span>
+            <span class="drop-sub">Only measured, never copied</span>
+            <span class="drop-file" data-file="match-ref"></span>
+          </label>
+        </div>
+        <div class="upload-bar hidden" data-progress="match-source"><i></i></div>
+        <div class="upload-bar hidden" data-progress="match-ref"><i></i></div>
+
+        <div class="chip-row format-row">
+          <button type="button" class="chip" data-format="short">Shorts · 9:16 · 30s</button>
+          <button type="button" class="chip" data-format="long">Long-form · 16:9 · 10m</button>
+          <button type="button" class="chip" data-format="square">Square · 1:1 · 60s</button>
+        </div>
+
+        <div class="analysis hidden" id="analysis">
+          <div class="card-head">Reference profile</div>
+          <div class="stats" id="analysis-stats"></div>
+          <div class="palette" id="analysis-palette"></div>
+          <ul class="notes" id="analysis-notes"></ul>
+        </div>
+
+        <div class="grid2">
+          <div class="field">
+            <label>Aspect</label>
+            <select id="m-aspect"><option value="auto" selected>Follow reference</option><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option></select>
+          </div>
+          <div class="field">
+            <label>Grade strength <b data-out="m-grade">35%</b></label>
+            <input type="range" id="m-grade" min="0" max="100" step="5" value="35" data-out-range />
+          </div>
+          <div class="field">
+            <label>Music bed / bank sound</label>
+            <select id="m-music" data-beds></select>
+          </div>
+          <div class="field">
+            <label>Pacing</label>
+            <select id="m-pacing"><option value="keep">Keep my edit</option><option value="match">Re-cut to reference rhythm</option></select>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Clip length <span class="hint">5 seconds – 120 minutes</span></div>
+          <div class="chip-row" data-presets="m-length">
+            <button type="button" class="chip" data-sec="0">Full clip</button>
+            <button type="button" class="chip" data-sec="15">15s</button>
+            <button type="button" class="chip" data-sec="30">30s</button>
+            <button type="button" class="chip" data-sec="60">1m</button>
+            <button type="button" class="chip" data-sec="300">5m</button>
+            <button type="button" class="chip" data-sec="1800">30m</button>
+            <button type="button" class="chip" data-sec="7200">120m</button>
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Start at <span class="hint">seconds</span></label>
+              <input type="number" id="m-start" min="0" step="0.1" value="0" />
+            </div>
+            <div class="field">
+              <label>Duration <span class="hint" data-len-out="m-length">full clip</span></label>
+              <input type="number" id="m-length" min="5" max="7200" step="1" placeholder="auto" data-len />
+            </div>
+          </div>
+        </div>
+
+        <div class="submit-row">
+          <button class="btn primary" data-render="stylematch">Render style match</button>
+          <span class="muted" data-note></span>
+        </div>
+        <p class="note warn">The reference is measured for cuts, colour statistics and loudness. Its frames are never reused. Applying a style to someone else's footage is still infringement — only feed this your own or licensed clips.</p>
+      </section>
+
+      <!-- ============ THUMBNAILS & KIT ============ -->
+      <section class="panel" data-panel="thumbs">
+        <div class="card">
+          <div class="card-head">Thumbnail candidates <span class="hint">1280×720 PNG</span></div>
+          <label class="drop" data-drop="thumb-source">
+            <input type="file" hidden accept="video/*" data-input="thumb-source" />
+            <span class="drop-icon">▦</span>
+            <span class="drop-title">Drop the finished video</span>
+            <span class="drop-sub">frames are sampled evenly across the clip</span>
+            <span class="drop-file" data-file="thumb-source"></span>
+          </label>
+          <div class="upload-bar hidden" data-progress="thumb-source"><i></i></div>
+          <div class="field">
+            <label>Headline <span class="hint">big, high-contrast text</span></label>
+            <input id="thumb-headline" placeholder="e.g. The ocean is running out" />
+          </div>
+          <div class="grid2">
+            <div class="field">
+              <label>Variants</label>
+              <select id="thumb-count"><option value="3">3</option><option value="4" selected>4</option><option value="5">5</option><option value="6">6</option></select>
+            </div>
+            <div class="field">
+              <label>Start at <span class="hint">seconds</span></label>
+              <input type="number" id="thumb-start" min="0" step="0.1" value="0" />
+            </div>
+          </div>
+          <div class="submit-row">
+            <button class="btn primary" data-render="thumbnail">Render thumbnails</button>
+            <span class="muted" data-note></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Title, description &amp; chapter generator</div>
+          <div class="field">
+            <label>Script or transcript <span class="hint">used for chapters and keywords</span></label>
+            <textarea id="meta-script" rows="6" placeholder="Paste the final script. Chapters need at least a minute of footage and three marks ten seconds apart."></textarea>
+          </div>
+          <div class="grid2">
+            <div class="field"><label>Working title</label><input id="meta-title" placeholder="optional" /></div>
+            <div class="field"><label>Duration <span class="hint">seconds</span></label><input type="number" id="meta-duration" min="5" max="7200" step="1" value="600" /></div>
+            <div class="field"><label>Aspect</label><select id="meta-aspect"><option value="16:9">16:9</option><option value="9:16">9:16</option><option value="1:1">1:1</option></select></div>
+            <div class="field"><label>Extra tags <span class="hint">comma separated</span></label><input id="meta-tags" placeholder="ocean, science, documentary" /></div>
+          </div>
+          <div class="submit-row">
+            <button class="btn" id="meta-gen">Generate publish kit</button>
+            <button class="btn ghost sm hidden" id="meta-copy" data-copy="meta-out">Copy all</button>
+          </div>
+          <pre id="meta-out" class="kit-pre hidden"></pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Batch workflow</div>
+          <p class="muted">Renders queue automatically and run one at a time, so you can start a long-form export, then a Short, then a set of thumbnails without babysitting ffmpeg. Every completed job exposes subtitles, QC and a publish kit in the preview panel.</p>
+        </div>
+      </section>
+
+      <!-- ============ SOUND BANK ============ -->
+      <section class="panel" data-panel="sounds">
+        <div class="card">
+          <div class="card-head">Add a sound <span class="hint">audio stays on this device</span></div>
+          <label class="drop" data-drop="sound-file">
+            <input type="file" hidden accept="audio/*" data-input="sound-file" />
+            <span class="drop-icon">♪</span>
+            <span class="drop-title">Drop an audio file, or tap to choose</span>
+            <span class="drop-sub">mp3 · m4a · wav · ogg · opus · flac · aac</span>
+            <span class="drop-file" data-file="sound-file"></span>
+          </label>
+          <div class="upload-bar hidden" data-progress="sound-file"><i></i></div>
+          <div class="grid2">
+            <div class="field"><label>Name</label><input id="snd-name" placeholder="e.g. Soft whoosh" /></div>
+            <div class="field"><label>Category</label><select id="snd-cat"><option value="music">Music</option><option value="sfx" selected>SFX</option><option value="voice">Voice</option><option value="ambience">Ambience</option></select></div>
+            <div class="field"><label>Licence</label><select id="snd-lic"><option value="own" selected>I own it</option><option value="licensed">Licensed</option><option value="cc0">CC0 / public domain</option><option value="cc-by">CC BY</option><option value="public-domain">Government / public domain</option></select></div>
+            <div class="field"><label>Tags <span class="hint">comma separated</span></label><input id="snd-tags" placeholder="whoosh, transition, soft" /></div>
+          </div>
+          <div class="field"><label>Notes <span class="hint">source, licence reference, attribution</span></label><input id="snd-notes" placeholder="e.g. recorded in my studio" /></div>
+          <div class="submit-row">
+            <button class="btn primary" id="snd-add">Add to sound bank</button>
+            <span class="muted" id="snd-status"></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Sound bank <span class="hint" id="snd-count"></span></div>
+          <div class="toolbar">
+            <input id="snd-search" placeholder="Search name, tag or note" />
+            <select id="snd-filter">
+              <option value="">All categories</option>
+              <option value="music">Music</option>
+              <option value="sfx">SFX</option>
+              <option value="voice">Voice</option>
+              <option value="ambience">Ambience</option>
+            </select>
+            <button class="btn ghost sm" id="snd-refresh">↻ Refresh</button>
+          </div>
+          <div id="sounds-list" class="sounds"><p class="muted">Loading…</p></div>
+        </div>
+      </section>
+
+      <!-- ============ LIBRARY ============ -->
+      <section class="panel" data-panel="library">
+        <div class="card">
+          <div class="card-head">What this app will not do</div>
+          <p>It will not help you reuse another creator's video, audio or characters and strip the identifying fingerprint so Content ID misses it. That is still infringement, and deliberately engineered evasion can be worse than an honest claim: it can escalate to strikes, channel termination and DMCA liability.</p>
+          <p class="muted">Content ID matches audio and video fingerprints against a rights-holder database. Filters, pitch shifts, mirrors and re-encodes do not change who owns the work.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">What actually keeps a channel safe</div>
+          <ul class="bullets">
+            <li><b>Use your own footage</b>, or footage you have a written licence for.</li>
+            <li><b>Use licensed music.</b> The beds below are generated locally and dedicated to the public domain.</li>
+            <li><b>Add real transformation</b> — your commentary, analysis, critique. Transformation is a legal argument, not a filter.</li>
+            <li><b>Keep the paper trail.</b> Every render writes a rights manifest with input hashes.</li>
+            <li><b>Check before publishing</b> with the platform's own copyright tools.</li>
+          </ul>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Music beds <span class="hint">CC0 · generated on this device</span></div>
+          <div id="beds-list" class="beds"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Rights declaration</div>
+          <p class="muted" id="rights-summary">No declaration yet.</p>
+          <button class="btn" id="edit-rights">Edit declaration</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Rights &amp; duplicate-content checklist</div>
+          <div class="checklist">
+            <label class="check"><input type="checkbox" /><span>Every clip, image, voice and sound is mine or licensed.</span></label>
+            <label class="check"><input type="checkbox" /><span>Each sound's bank licence matches its real source.</span></label>
+            <label class="check"><input type="checkbox" /><span>No re-uploaded third-party footage, music or characters.</span></label>
+            <label class="check"><input type="checkbox" /><span>I ran the platform's copyright / duplicate-content check.</span></label>
+            <label class="check"><input type="checkbox" /><span>Paid promotion and synthetic media are disclosed where required.</span></label>
+            <label class="check"><input type="checkbox" /><span>I downloaded the rights manifest with the render.</span></label>
+          </div>
+          <p class="muted">This is a workflow checklist, not legal advice. It does not guarantee monetisation or fair-use status.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Limits &amp; storage</div>
+          <p class="muted" id="limits-line">Length: 5 seconds – 120 minutes. Uploads: up to 2 GB per file.</p>
+          <p class="muted">Renders, uploads, the sound bank and rights manifests live under <code>data/</code> in the app folder. Nothing is sent to a cloud service.</p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">Generative providers</div>
+          <p>Text-to-video in this build is typography — real, deterministic, no model. Neural text-to-video, image animation and 3D characters are an extension point, not a shipped feature.</p>
+          <p>Implement <code>generateVideo()</code> in <code>lib/providers.mjs</code> and call it from <code>renderJob()</code> in <code>lib/pipeline.mjs</code>.</p>
+          <pre class="code">GENERATIVE_PROVIDER_URL=https://your-endpoint \
+GENERATIVE_PROVIDER_TOKEN=… node server.mjs</pre>
+          <p class="muted">Choose a provider licensed for commercial output, and check the rights on whatever it generates.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <aside class="rail">
+    <div class="rail-head">
+      <span>Render queue</span>
+      <button class="btn ghost sm" id="refresh">↻</button>
+    </div>
+    <div id="jobs" class="jobs"><p class="empty">Nothing rendered yet.</p></div>
+
+    <div id="preview-wrap" class="preview hidden">
+      <video id="preview" controls playsinline></video>
+      <div id="preview-thumbs" class="thumb-grid hidden"></div>
+      <div class="preview-meta" id="preview-meta"></div>
+      <div class="preview-actions">
+        <a class="btn sm" id="preview-dl" download>Download</a>
+        <button class="btn sm" id="preview-kit">Publish kit</button>
+        <a class="btn ghost sm" id="preview-manifest" target="_blank">Rights manifest</a>
+        <button class="btn ghost sm danger" id="preview-del">Delete</button>
+      </div>
+    </div>
+  </aside>
+</div>
+
+<!-- Rights modal -->
+<div class="modal hidden" id="rights-modal">
+  <div class="modal-card">
+    <h3>Rights declaration</h3>
+    <p class="muted">Required before any render. Stored with a hash of every input in the render's manifest.</p>
+    <div class="field">
+      <label>Licence for the inputs</label>
+      <select id="rt-license">
+        <option value="own">I own this footage/audio</option>
+        <option value="licensed">I have a licence from the rights holder</option>
+        <option value="cc0">CC0 / public domain</option>
+        <option value="cc-by">CC BY (attribution available)</option>
+        <option value="public-domain">Government / public domain</option>
+      </select>
+    </div>
+    <div class="field">
+      <label>Rights holder or source</label>
+      <input id="rt-holder" placeholder="e.g. my own channel — or licence reference" />
+    </div>
+    <div class="field">
+      <label>Notes <span class="hint">optional</span></label>
+      <input id="rt-notes" placeholder="e.g. filmed by me on 12 May, music CC0 from this app" />
+    </div>
+    <label class="check"><input type="checkbox" id="rt-attest" /><span>I confirm I have the right to use and publish every input.</span></label>
+    <div class="modal-actions">
+      <button class="btn ghost" id="rt-cancel">Cancel</button>
+      <button class="btn primary" id="rt-save">Save declaration</button>
+    </div>
+  </div>
+</div>
+
+<!-- Publish kit modal -->
+<div class="modal hidden" id="kit-modal">
+  <div class="modal-card wide">
+    <h3>Publish kit</h3>
+    <p class="muted" id="kit-sub">Title, description, tags, chapters, subtitles and quality control for this render.</p>
+    <div id="kit-body"></div>
+    <div class="modal-actions">
+      <button class="btn ghost" id="kit-close">Close</button>
+      <button class="btn primary" id="kit-copy-all">Copy all</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+<script src="/app.js"></script>
+</body>
+</html>
