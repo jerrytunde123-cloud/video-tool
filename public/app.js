@@ -77,8 +77,11 @@ async function init() {
     const el = $('#caps');
     if (caps.available) {
       el.innerHTML = `<span class="dot ok"></span> ${escapeHtml(caps.videoEncoder)} · ${escapeHtml(caps.version.split(' ')[2] || 'ready')}`;
+      el.title = caps.binary ? `ffmpeg: ${caps.binary}` : '';
     } else {
-      el.innerHTML = `<span class="dot err"></span> engine unavailable`;
+      el.innerHTML = `<span class="dot err"></span> ffmpeg missing`;
+      el.title = caps.error || 'ffmpeg was not found. Install it and restart the server.';
+      toast('ffmpeg is not installed — see the terminal for install instructions', true);
     }
     const lim = caps.limits || {};
     const line = $('#limits-line');

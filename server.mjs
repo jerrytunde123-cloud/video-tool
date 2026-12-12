@@ -918,7 +918,13 @@ server.listen(PORT, HOST, async () => {
   console.log(`  local   http://localhost:${PORT}`);
   for (const u of urls) console.log(`  ${u.name.padEnd(7)} ${u.url}`);
   console.log(`  ffmpeg: ${caps.available ? caps.version.split(' ')[2] : 'MISSING'}`);
+  if (!caps.available) {
+    console.error(`\n  ${caps.error}`);
+    console.error('  Renders and sound-bed generation are disabled until ffmpeg is available.\n');
+  }
   console.log(`  encoder: ${caps.videoEncoder}   font: ${caps.font || 'default'}`);
   console.log(`  data: ${DATA}\n`);
-  ensureBeds().then(() => console.log(`  music beds: ${listBeds().length}`)).catch(() => {});
+  if (caps.available) {
+    ensureBeds().then(() => console.log(`  music beds: ${listBeds().length}`)).catch(() => {});
+  }
 });

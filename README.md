@@ -120,10 +120,34 @@ colour, loudness), not *content*.
 - ffmpeg with `libx264`, `aac`, `drawtext`/`freetype`, `gradients`, `subtitles`
 - A font file for captions (Android system fonts are auto-detected)
 
-On Termux:
+Install ffmpeg for your platform:
 
 ```bash
+# Termux / Android
 pkg install nodejs ffmpeg
+
+# Debian / Ubuntu
+sudo apt install nodejs ffmpeg
+
+# macOS (Homebrew)
+brew install node ffmpeg
+
+# Windows (PowerShell)
+winget install OpenJS.NodeJS Gyan.FFmpeg
+```
+
+On Windows and macOS, reopen the terminal after installing so the new `PATH`
+is picked up. The server also looks in common install folders, and you can
+always point it at the binary explicitly:
+
+```bash
+# macOS / Linux
+FFMPEG_BIN=/full/path/to/ffmpeg FFPROBE_BIN=/full/path/to/ffprobe node server.mjs
+
+# Windows PowerShell
+$env:FFMPEG_BIN="C:\ffmpeg\bin\ffmpeg.exe"
+$env:FFPROBE_BIN="C:\ffmpeg\bin\ffprobe.exe"
+node server.mjs
 ```
 
 Verify:
@@ -149,7 +173,7 @@ Environment variables:
 | --- | --- | --- |
 | `PORT` | `8787` | HTTP port |
 | `HOST` | `0.0.0.0` | Bind address |
-| `FFMPEG_BIN` / `FFPROBE_BIN` | `ffmpeg` / `ffprobe` | Binary overrides |
+| `FFMPEG_BIN` / `FFPROBE_BIN` | auto | Full path to the binaries (also accepts `FFMPEG_PATH` / `FFPROBE_PATH`) |
 | `CAPTION_FONT` | auto | Path to a `.ttf` for captions |
 
 ## Privacy and storage
@@ -257,7 +281,12 @@ rights to whatever it produces.
 
 ## Troubleshooting
 
-**"engine unavailable"** — ffmpeg is not on `PATH`. `pkg install ffmpeg`.
+**"ffmpeg missing" / `spawn ffmpeg ENOENT`** — ffmpeg is not installed or not
+on `PATH`. Install it (see Requirements) and restart the server. If it is
+installed somewhere unusual, set `FFMPEG_BIN` (and usually `FFPROBE_BIN`) to the
+full executable path. On Windows the default is
+`C:\ffmpeg\bin\ffmpeg.exe`; on macOS Homebrew it is usually
+`/opt/homebrew/bin/ffmpeg`.
 
 **Captions missing** — the font could not be found. Set `CAPTION_FONT` to a real
 `.ttf` path. Check `GET /api/capabilities` for the detected font.
