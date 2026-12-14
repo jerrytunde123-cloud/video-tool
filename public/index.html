@@ -24,6 +24,7 @@
       <button class="nav-item" data-tab="images"><span class="ni">▤</span> Images → video</button>
       <button class="nav-item" data-tab="toon"><span class="ni">◈</span> Toon / stylize</button>
       <button class="nav-item" data-tab="match"><span class="ni">⇄</span> Style match</button>
+      <button class="nav-item" data-tab="sports"><span class="ni">⚽</span> Sports edit</button>
       <button class="nav-item" data-tab="thumbs"><span class="ni">▦</span> Thumbnails &amp; kit</button>
       <div class="nav-sep"></div>
       <button class="nav-item" data-tab="sounds"><span class="ni">♪</span> Sound bank</button>
@@ -509,6 +510,168 @@ Here is how that tiny fraction keeps us alive."></textarea>
           <span class="muted" data-note></span>
         </div>
         <p class="note warn">The reference is measured for cuts, colour statistics and loudness. Its frames are never reused. Applying a style to someone else's footage is still infringement — only feed this your own or licensed clips.</p>
+      </section>
+
+      <!-- ============ SPORTS EDIT ============ -->
+      <section class="panel" data-panel="sports">
+        <div class="grid2">
+          <label class="drop" data-drop="sports-source">
+            <input type="file" hidden accept="video/*" data-input="sports-source" />
+            <span class="drop-icon">⚽</span>
+            <span class="drop-title">Drop match footage</span>
+            <span class="drop-sub">your own recording · analysis stays on device</span>
+            <span class="drop-file" data-file="sports-source"></span>
+          </label>
+          <label class="drop" data-drop="sports-ref">
+            <input type="file" hidden accept="video/*" data-input="sports-ref" />
+            <span class="drop-icon">◷</span>
+            <span class="drop-title">Reference style <span class="hint">optional</span></span>
+            <span class="drop-sub">only cuts, colour and rhythm are measured</span>
+            <span class="drop-file" data-file="sports-ref"></span>
+          </label>
+        </div>
+        <div class="upload-bar hidden" data-progress="sports-source"><i></i></div>
+        <div class="upload-bar hidden" data-progress="sports-ref"><i></i></div>
+
+        <div class="card">
+          <div class="card-head">Edit settings</div>
+          <div class="grid2">
+            <div class="field">
+              <label>Target length <span class="hint">seconds</span></label>
+              <input type="number" id="sp-duration" min="5" max="600" step="1" value="30" />
+            </div>
+            <div class="field">
+              <label>Aspect</label>
+              <select id="sp-aspect">
+                <option value="9:16" selected>9:16 vertical</option>
+                <option value="16:9">16:9 landscape</option>
+                <option value="1:1">1:1 square</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Resolution</label>
+              <select id="sp-res">
+                <option value="720">720</option>
+                <option value="1080" selected>1080</option>
+                <option value="2160">4K · slow</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Frame rate</label>
+              <select id="sp-fps"><option value="24">24</option><option value="30" selected>30</option><option value="60">60</option></select>
+            </div>
+            <div class="field">
+              <label>Player overlay</label>
+              <select id="sp-overlay">
+                <option value="circle" selected>Circle ring</option>
+                <option value="arrow">Arrow</option>
+                <option value="box">Box</option>
+                <option value="none">None</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Transitions</label>
+              <select id="sp-transition">
+                <option value="fade" selected>Soft fade</option>
+                <option value="cut">Hard cut</option>
+                <option value="flash">Flash</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Slow-mo replays</label>
+              <select id="sp-replays"><option value="0">None</option><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option></select>
+            </div>
+            <div class="field">
+              <label>Audio treatment</label>
+              <select id="sp-audio">
+                <option value="enhance" selected>Enhance original</option>
+                <option value="preserve">Preserve original</option>
+                <option value="mix">Mix with music</option>
+                <option value="replace">Music only</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>Music bed <span class="hint">needed for Mix / Music only</span></label>
+              <select id="sp-music" data-beds></select>
+            </div>
+            <div class="field">
+              <label>Original audio <b data-out="sp-original">105%</b></label>
+              <input type="range" id="sp-original" min="0" max="150" step="5" value="105" data-out-range />
+            </div>
+            <div class="field">
+              <label>Music level <b data-out="sp-music-gain">14%</b></label>
+              <input type="range" id="sp-music-gain" min="0" max="100" step="1" value="14" data-out-range />
+            </div>
+            <div class="field">
+              <label>SFX level <b data-out="sp-sfx-gain">80%</b></label>
+              <input type="range" id="sp-sfx-gain" min="0" max="150" step="5" value="80" data-out-range />
+            </div>
+            <div class="field">
+              <label>Codec</label>
+              <select id="sp-codec"><option value="h264" selected>H.264</option><option value="h265">H.265 / HEVC</option></select>
+            </div>
+            <div class="field">
+              <label>Grade strength <b data-out="sp-grade">40%</b></label>
+              <input type="range" id="sp-grade" min="0" max="100" step="5" value="40" data-out-range />
+            </div>
+            <div class="field">
+              <label>Cinematic zoom <b data-out="sp-zoom">8%</b></label>
+              <input type="range" id="sp-zoom" min="0" max="25" step="1" value="8" data-out-range />
+            </div>
+            <div class="field">
+              <label>Overlay size <b data-out="sp-overlay-scale">100%</b></label>
+              <input type="range" id="sp-overlay-scale" min="50" max="200" step="5" value="100" data-out-range />
+            </div>
+            <div class="field">
+              <label>Bitrate <span class="hint">optional</span></label>
+              <input id="sp-bitrate" placeholder="e.g. 12M" />
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="field"><label>Opening title</label><input id="sp-title" value="MATCH HIGHLIGHTS" maxlength="60" /></div>
+            <div class="field"><label>Title subtitle</label><input id="sp-subtitle" value="AI-assisted sports edit" maxlength="80" /></div>
+            <div class="field"><label>Outro call to action</label><input id="sp-outro" value="FOLLOW FOR MORE" maxlength="60" /></div>
+            <div class="field"><label>Replay label</label><input id="sp-replay-text" value="REPLAY" maxlength="30" /></div>
+            <div class="field"><label>Freeze label</label><input id="sp-freeze-text" value="MOMENT" maxlength="30" /></div>
+          </div>
+          <div class="check-row">
+            <label><input type="checkbox" id="sp-freeze" checked /> Freeze frame</label>
+            <label><input type="checkbox" id="sp-duck" checked /> Duck music under commentary</label>
+          </div>
+          <div class="submit-row">
+            <button class="btn primary" id="sp-analyze">Analyse &amp; build plan</button>
+            <button class="btn" id="sp-rebuild" disabled>Rebuild plan</button>
+            <span class="muted" id="sp-status"></span>
+          </div>
+        </div>
+
+        <div class="analysis hidden" id="sp-analysis">
+          <div class="card-head">Analysis</div>
+          <div class="stats" id="sp-stats"></div>
+          <div class="palette" id="sp-palette"></div>
+          <ul class="notes" id="sp-notes"></ul>
+          <div class="sp-waves">
+            <figure><figcaption>Match footage</figcaption><img id="sp-wave-src" alt="Footage waveform" /></figure>
+            <figure><figcaption>Reference</figcaption><img id="sp-wave-ref" alt="Reference waveform" /></figure>
+          </div>
+        </div>
+
+        <div class="card hidden" id="sp-timeline-card">
+          <div class="card-head">Timeline <span class="hint" id="sp-total"></span></div>
+          <div class="sp-toolbar">
+            <button class="btn ghost sm" id="sp-undo" disabled>Undo</button>
+            <button class="btn ghost sm" id="sp-redo" disabled>Redo</button>
+            <button class="btn ghost sm" id="sp-track-clear">Clear tracking edit</button>
+            <span class="muted sm" id="sp-history"></span>
+          </div>
+          <div id="sp-timeline" class="sp-timeline"></div>
+          <div class="submit-row">
+            <button class="btn" id="sp-preview">Preview (fast)</button>
+            <button class="btn primary" data-render="sports" id="sp-render">Render final</button>
+            <span class="muted" data-note></span>
+          </div>
+          <p class="note">This is an assistant: check highlight selection and tracking before publishing. Detection is motion/audio based — there is no semantic goal or shirt-number recognition. Reference frames and audio are never reused.</p>
+        </div>
       </section>
 
       <!-- ============ THUMBNAILS & KIT ============ -->

@@ -45,6 +45,7 @@ someone else's video.
 | **Images → video** | Stills | Ken Burns motion (zoom/pan), fades, music, optional narration and watermark |
 | **Toon / stylise** | Your video | Flat cel-shaded posterised look, two intensities |
 | **Style match** | Your footage + a reference | Applies the reference's aspect, frame rate, colour statistics, loudness and cut rhythm to *your* clip |
+| **Sports edit** | Your match footage (+ optional reference) | Beat-snapped highlight reel: action detection, slow-mo replays, freeze frame, tracking ring/arrow, grade, music/SFX mix, 9:16 · 16:9 · 1:1 |
 | **Thumbnails** | A finished video | 1–6 headline variants as 1280×720 PNGs |
 
 Every mode shares one render engine: deterministic ffmpeg filter graphs, built
@@ -111,6 +112,58 @@ style recipe for your own footage — not their footage.
 
 This is a heuristic, not a neural style transfer. It matches *grammar* (pacing,
 colour, loudness), not *content*.
+
+---
+
+### Sports edit — highlight reels from your own footage
+
+The **Sports edit** tab turns a full match recording into a short, edited reel:
+
+1. drop your match footage and, optionally, a reference edit
+2. pick length, aspect (9:16 / 16:9 / 1:1), resolution (720 / 1080 / 2160),
+   overlay, transitions, replays and audio treatment
+3. **Analyse & build plan** — the server measures both clips and proposes a timeline
+4. review the timeline: every segment can be trimmed, split, duplicated,
+   reordered, slowed, relabelled and given its own transition/overlay
+5. nudge the tracking ring with X/Y/size controls if the motion blob drifts
+6. **Preview (fast)** for a 640-px proxy, then **Render final**
+
+What the analysis actually does:
+
+- **Motion + audio highlight scoring** over the whole recording (frame
+  difference, motion-blob centroid/size, global camera shift, audio energy and
+  onsets). Up to 36 candidate windows are scored and the strongest ones become
+  clips.
+- **Beat grid** from the reference (or your own footage if no reference is
+  given): autocorrelation BPM, onset peaks and a half-beat grid. Cut durations
+  snap toward that grid and the plan records `beat.bpm`.
+- **Reference style** from cuts, colour statistics and loudness — exactly like
+  Style match, and never copied.
+- **Tracking** is a motion-blob path, interpolated and smoothed. It follows the
+  dominant moving object, not a shirt number.
+- **Replays** repeat the action at 0.5× with the same tracking path; **freezes**
+  pull a single frame and hold it; transitions are `fade`, `cut` or `flash`.
+  Segments are snapped to whole frames, so the joined reel does not drift out
+  of sync over a long timeline.
+- **Export** is H.264 by default, H.265/HEVC on request, at 720/1080/2160 and
+  9:16, 16:9 or 1:1. 4K and HEVC are CPU-heavy on a phone: run **Preview** first.
+
+Audio options are explicit: **preserve original**, **enhance original**
+(default, gentle compression + music bed), **mix with music** or **music only**.
+The preset fills three level sliders — original, music and SFX — which you can
+then trim independently.
+Original commentary/crowd is kept by default; music is side-chain ducked under
+it; the mix is loudness-normalised to −14 LUFS (or the reference's measured
+loudness, clamped to −20…−9) with a −1.5 dBTP ceiling.
+Locally generated CC0 whoosh/impact/riser cues are placed on the intro, replay
+and outro.
+
+**Honest limits.** There is no OpenCV, PyTorch, YOLO or OCR in this build, so the
+analysis cannot recognise goals, players, ball trajectories, scoreboards or
+commentary words. It finds *changes and movement*, not semantics. Review the
+selection and the tracking before publishing; the plan is editable precisely
+because the assistant gets it wrong sometimes. Reference frames and audio are
+never reused — only measured.
 
 ---
 
@@ -221,11 +274,16 @@ record of what *you* asserted — it is not a licence and has no legal force.
 | `POST` | `/api/metadata` | Standalone title/description/tags/chapters generator from a script |
 | `GET` | `/api/manifest/:id` | Rights manifest for a render |
 | `POST` | `/api/analyze/:uploadId` | Reference style profile |
+| `POST` | `/api/sports/analyze` | Analyse footage + optional reference, return profile, highlights and an editable plan |
+| `POST` | `/api/sports/plan` | Rebuild a sports plan from cached analysis with new options |
+| `GET` | `/api/sports/waveform/:uploadId` | Cached waveform PNG for the footage/reference |
 
 Job types: `standardize`, `text2video`, `image2video`, `toon`, `stylematch`,
-`thumbnail`. Audio/overlay inputs may be an upload id, `bed:<file>` or
+`sports`, `thumbnail`. Audio/overlay inputs may be an upload id, `bed:<file>` or
 `lib:<asset-id>`. `options.sfx` is `[{ id, at, gain }]` (up to 8 cues).
 `options.cues` is `[{ start, end, text }]` for imported captions (up to 2,000).
+Sports jobs take `options.plan` (the JSON timeline), optional `options.preview`,
+and can include `inputs.reference`, `inputs.music` and `inputs.logo`.
 
 
 Example:
@@ -248,12 +306,23 @@ server.mjs           HTTP server, uploads, job queue, rights gate, manifests
 lib/ffmpeg.mjs       ffmpeg/ffprobe wrappers, capability detection, progress
 lib/pipeline.mjs     all six render recipes, captions, QC, subtitle export
 lib/refstyle.mjs     reference measurement (cuts, colour, loudness)
+lib/sports/          sports analysis + renderer
+  audio.mjs          PCM decode, onsets, BPM autocorrelation, beat grid, energy
+  scenes.mjs         hard cuts, freezes, luma timeline
+  vision.mjs         streaming frame diff, motion blobs, camera shift, tracking
+  profile.mjs        reference sports profile (cuts/colour/beats/style)
+  footage.mjs        football highlight scoring and tracking
+  plan.mjs           editable beat-snapped timeline builder
+  sfx.mjs            locally generated CC0 sports cues
+  render.mjs         segment renderer, overlays, two-pass audio mix, mux
+  cache.mjs          analysis cache keyed by upload id
 lib/beds.mjs         locally synthesised CC0 music beds
 lib/library.mjs      sound bank: audio analysis, metadata, persistence
 lib/providers.mjs    extension point for external generative models
 public/              UI (no build step, plain HTML/CSS/JS)
 scripts/e2e.mjs      end-to-end test: all modes, bank, subs, QC, kit
 scripts/verify.mjs   rights gate, duration bounds, manifests, pacing, streams
+scripts/sports-e2e.mjs  synthetic match clip → analysis → plan → renders (H.264/H.265)
 ```
 
 ## Testing
@@ -263,6 +332,7 @@ With the server running:
 ```bash
 node scripts/e2e.mjs      # renders every mode + sound bank/toolkit checks
 node scripts/verify.mjs   # rights gate, duration bounds, manifests, pacing
+node scripts/sports-e2e.mjs  # synthetic football clip → plan → 9:16/H.265 renders
 ```
 
 Both print a pass/fail line per check. `test-assets/` holds small synthetic

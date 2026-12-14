@@ -8,6 +8,11 @@ import { randomUUID, createHash } from 'node:crypto';
 import { probe, capabilities } from './lib/ffmpeg.mjs';
 import { renderJob, describeCapabilities, qcVideo, cuesToSubs, scriptToCues, DURATION_MIN, DURATION_MAX } from './lib/pipeline.mjs';
 import { ensureBeds, listBeds, bedPath } from './lib/beds.mjs';
+import { analyzeSportsReference } from './lib/sports/profile.mjs';
+import { analyzeFootball } from './lib/sports/footage.mjs';
+import { buildSportsPlan } from './lib/sports/plan.mjs';
+import { loadAnalysis, saveAnalysis } from './lib/sports/cache.mjs';
+import { ensureSportsSfx } from './lib/sports/sfx.mjs';
 import {
   addAsset, listAssets, updateAsset, removeAsset, getAsset, assetPath,
   CATEGORIES, LICENCES, assetStats,
@@ -28,7 +33,7 @@ const PORT = Number(process.env.PORT || 8787);
 const HOST = process.env.HOST || '0.0.0.0';
 
 const MAX_UPLOAD = 2 * 1024 * 1024 * 1024;
-const VALID_TYPES = ['standardize', 'text2video', 'image2video', 'toon', 'stylematch', 'thumbnail'];
+const VALID_TYPES = ['standardize', 'text2video', 'image2video', 'toon', 'stylematch', 'thumbnail', 'sports'];
 const VALID_LICENSES = ['own', 'cc0', 'cc-by', 'licensed', 'public-domain'];
 
 const VIDEO_EXT = new Set(['.mp4', '.mov', '.m4v', '.webm', '.mkv', '.avi', '.3gp']);
@@ -271,6 +276,7 @@ async function execute(job) {
 
   // Make sure any referenced music bed exists before the render needs it.
   await ensureBeds().catch(() => {});
+  await ensureSportsSfx().catch(() => {});
 
   const tmp = path.join(WORK, job.id);
   fs.mkdirSync(tmp, { recursive: true });
@@ -313,6 +319,9 @@ async function execute(job) {
     for (const cue of Array.isArray(job.options?.sfx) ? job.options.sfx : []) {
       if (cue?.id) sourceRefs.push({ role: 'sfx', uid: cue.id });
     }
+    for (const cue of Array.isArray(job.options?.plan?.audio?.sfx) ? job.options.plan.audio.sfx : []) {
+      if (cue?.id) sourceRefs.push({ role: 'plan-sfx', uid: cue.id });
+    }
 
     const manifest = {
       render: path.basename(result.output),
@@ -353,6 +362,100 @@ async function execute(job) {
     persist();
     await fsp.rm(tmp, { recursive: true, force: true }).catch(() => {});
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Sports analysis                                                     */
+/* ------------------------------------------------------------------ */
+function compactReference(r) {
+  if (!r) return null;
+  return {
+    duration: r.duration,
+    width: r.width,
+    height: r.height,
+    fps: r.fps,
+    aspect: r.aspect,
+    cuts: r.cuts,
+    cutCount: r.cutCount,
+    avgShot: r.avgShot,
+    shotsPerMinute: r.shotsPerMinute,
+    loudness: r.loudness,
+    colour: r.colour,
+    notes: r.notes,
+    sports: r.sports,
+    analysedAt: r.analysedAt,
+  };
+}
+
+function compactFootage(f) {
+  if (!f) return null;
+  return {
+    duration: f.duration,
+    width: f.width,
+    height: f.height,
+    fps: f.fps,
+    aspect: f.aspect,
+    cuts: f.cuts,
+    cutCount: f.cutCount,
+    avgShot: f.avgShot,
+    loudness: f.loudness,
+    colour: f.colour,
+    highlights: f.highlights,
+    mainTrack: f.mainTrack,
+    notes: f.notes,
+    sports: f.sports,
+    analysedAt: f.analysedAt,
+  };
+}
+
+async function getSportsPair({ sourceId, referenceId = null, force = false }) {
+  const src = uploads[sourceId];
+  if (!src) throw Object.assign(new Error('Unknown source video'), { status: 400 });
+  if (src.kind !== 'video') throw Object.assign(new Error('source must be a video'), { status: 400 });
+  const ref = referenceId ? uploads[referenceId] : null;
+  if (referenceId && (!ref || ref.kind !== 'video')) {
+    throw Object.assign(new Error('reference must be a video'), { status: 400 });
+  }
+
+  const refKey = referenceId || 'none';
+  let reference = !force && referenceId ? await loadAnalysis('ref', referenceId) : null;
+  let footage = !force ? await loadAnalysis('foot', `${sourceId}_${refKey}`) : null;
+  const cached = { reference: !!reference, footage: !!footage };
+
+  if (!reference && ref) {
+    console.log(`sports: analysing reference ${referenceId}`);
+    reference = await analyzeSportsReference(ref.path);
+    await saveAnalysis('ref', referenceId, reference);
+  }
+  if (!footage) {
+    console.log(`sports: analysing footage ${sourceId}`);
+    footage = await analyzeFootball(src.path, reference);
+    await saveAnalysis('foot', `${sourceId}_${refKey}`, footage);
+  }
+  return { reference, footage, cached };
+}
+
+async function sportsWaveform(file, id) {
+  const out = path.join(DATA, 'sports', `waveform_${String(id).replace(/[^a-zA-Z0-9_-]/g, '')}.png`);
+  if (fs.existsSync(out) && fs.statSync(out).size > 500) return out;
+  await fsp.mkdir(path.dirname(out), { recursive: true });
+  const { run, probe } = await import('./lib/ffmpeg.mjs');
+  try {
+    const info = await probe(file);
+    if (!info.audio) throw new Error('no audio stream');
+    await run([
+      '-i', file,
+      '-filter_complex', 'showwavespic=s=1400x260:colors=#7CF7C8|#8B7CF6:split_channels=0',
+      '-frames:v', '1', '-y', out,
+    ]);
+  } catch {
+    await run([
+      '-f', 'lavfi', '-i', 'color=c=#0b1118:s=1400x260',
+      '-vf', 'drawbox=x=0:y=128:w=1400:h=2:color=#3a4a58@0.7:t=fill',
+      '-frames:v', '1', '-y', out,
+    ]);
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -509,7 +612,8 @@ async function handleApi(req, res, url) {
 
   if (parts[1] === 'jobs' && parts.length === 2 && req.method === 'POST') {
     let body;
-    try { body = await readJson(req); } catch (e) { return fail(res, 400, `Bad JSON: ${e.message}`); }
+    // Sports timelines can carry hundreds of tracking keys; give them room.
+    try { body = await readJson(req, 8 << 20); } catch (e) { return fail(res, 400, `Bad JSON: ${e.message}`); }
     const { type, options = {}, inputs = {}, title, rights } = body;
 
     if (!VALID_TYPES.includes(type)) return fail(res, 400, `Unknown job type: ${type}`);
@@ -530,6 +634,7 @@ async function handleApi(req, res, url) {
       standardize: { source: 'video' },
       toon: { source: 'video' },
       stylematch: { source: 'video', reference: 'video' },
+      sports: { source: 'video' },
       thumbnail: { source: 'video' },
       image2video: {},
       text2video: {},
@@ -584,6 +689,51 @@ async function handleApi(req, res, url) {
     if (options.trimStart != null && options.trimStart !== '') {
       const n = Number(options.trimStart);
       if (!Number.isFinite(n) || n < 0) return fail(res, 400, 'trimStart must be zero or more seconds');
+    }
+
+    if (type === 'sports') {
+      if (inputs.reference) {
+        if (!uploads[inputs.reference] || uploads[inputs.reference].kind !== 'video') {
+          return fail(res, 400, 'reference must be a video file');
+        }
+      }
+      const plan = options.plan;
+      if (!plan || typeof plan !== 'object' || !Array.isArray(plan.segments) || !plan.segments.length) {
+        return fail(res, 400, 'A sports edit plan is required', { code: 'PLAN_REQUIRED' });
+      }
+      if (plan.segments.length > 220) return fail(res, 400, 'Timeline is limited to 220 segments');
+      const kinds = new Set(['title', 'clip', 'replay', 'freeze', 'outro']);
+      for (const s of plan.segments) {
+        if (!s || !kinds.has(s.kind)) return fail(res, 400, 'Invalid timeline segment kind');
+        const d = Number(s.duration);
+        if (!Number.isFinite(d) || d < 0.05 || d > 600) return fail(res, 400, 'Timeline segment duration is out of range');
+        if (s.kind === 'clip' || s.kind === 'replay') {
+          const st = Number(s.srcStart);
+          const sd = Number(s.srcDur);
+          if (!Number.isFinite(st) || st < 0 || !Number.isFinite(sd) || sd <= 0) {
+            return fail(res, 400, 'Timeline source range is invalid');
+          }
+        }
+        if (s.text != null) s.text = String(s.text).slice(0, 300);
+        if (s.subtext != null) s.subtext = String(s.subtext).slice(0, 300);
+        if (Array.isArray(s.track)) s.track = s.track.slice(0, 120);
+      }
+      const planDur = plan.segments.reduce((n, s) => n + (Number(s.duration) || 0), 0);
+      if (planDur < DURATION_MIN || planDur > DURATION_MAX) {
+        return fail(res, 400, `Timeline length must be between ${DURATION_MIN}s and ${DURATION_MAX}s`, {
+          code: 'DURATION_RANGE', min: DURATION_MIN, max: DURATION_MAX,
+        });
+      }
+      plan.duration = Math.round(planDur * 100) / 100;
+      options.plan = plan;
+      const cues = plan.audio?.sfx;
+      if (Array.isArray(cues)) {
+        await ensureSportsSfx().catch(() => {});
+        for (const cue of cues.slice(0, 24)) {
+          if (cue?.id && !resolveInput(cue.id)) return fail(res, 400, `Unknown timeline sound: ${cue.id}`);
+        }
+        plan.audio.sfx = cues.slice(0, 24);
+      }
     }
 
     if (type === 'image2video') {
@@ -730,6 +880,57 @@ async function handleApi(req, res, url) {
     return serveFile(req, res, path.join(RENDERS, `${parts[2]}.rights.json`));
   }
 
+  // --- sports reference + footage analysis ---
+  if (parts[1] === 'sports' && parts[2] === 'analyze' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req); } catch (e) { return fail(res, 400, `Bad JSON: ${e.message}`); }
+    const { source, reference = null, options = {}, force = false } = body;
+    if (!source) return fail(res, 400, 'source is required');
+    try {
+      const pair = await getSportsPair({ sourceId: source, referenceId: reference, force: !!force });
+      const plan = buildSportsPlan({ reference: pair.reference, footage: pair.footage, options });
+      return sendJson(res, 200, {
+        reference: compactReference(pair.reference),
+        footage: compactFootage(pair.footage),
+        plan,
+        cached: pair.cached,
+      });
+    } catch (e) {
+      return fail(res, e.status || 500, String(e.message || e));
+    }
+  }
+
+  if (parts[1] === 'sports' && parts[2] === 'plan' && req.method === 'POST') {
+    let body;
+    try { body = await readJson(req); } catch (e) { return fail(res, 400, `Bad JSON: ${e.message}`); }
+    const { source, reference = null, options = {} } = body;
+    if (!source) return fail(res, 400, 'source is required');
+    try {
+      const pair = await getSportsPair({ sourceId: source, referenceId: reference });
+      const plan = buildSportsPlan({ reference: pair.reference, footage: pair.footage, options });
+      return sendJson(res, 200, {
+        plan,
+        reference: compactReference(pair.reference),
+        footage: { highlights: pair.footage.highlights, sports: pair.footage.sports, notes: pair.footage.notes },
+        cached: pair.cached,
+      });
+    } catch (e) {
+      return fail(res, e.status || 500, String(e.message || e));
+    }
+  }
+
+  if (parts[1] === 'sports' && parts[2] === 'waveform' && parts[3] && req.method === 'GET') {
+    const u = uploads[parts[3]];
+    if (!u) return fail(res, 404, 'No such upload');
+    if (u.kind !== 'video' && u.kind !== 'audio') return fail(res, 400, 'Waveform needs audio or video');
+    try {
+      const png = await sportsWaveform(u.path, parts[3]);
+      return serveFile(req, res, png);
+    } catch (e) {
+      return fail(res, 500, `Waveform failed: ${e.message}`);
+    }
+  }
+
   // --- analysis of an upload ---
   if (parts[1] === 'analyze' && parts[2] && req.method === 'POST') {
     const u = uploads[parts[2]];
@@ -749,6 +950,7 @@ function defaultTitle(type) {
     image2video: 'Image to video',
     toon: 'Toon restyle',
     stylematch: 'Style match',
+    sports: 'Sports edit',
     thumbnail: 'Thumbnail set',
   }[type] || type;
 }
@@ -926,5 +1128,6 @@ server.listen(PORT, HOST, async () => {
   console.log(`  data: ${DATA}\n`);
   if (caps.available) {
     ensureBeds().then(() => console.log(`  music beds: ${listBeds().length}`)).catch(() => {});
+    ensureSportsSfx().then(() => console.log('  sports SFX: ready')).catch(() => {});
   }
 });
