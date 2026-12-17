@@ -323,6 +323,7 @@ public/              UI (no build step, plain HTML/CSS/JS)
 scripts/e2e.mjs      end-to-end test: all modes, bank, subs, QC, kit
 scripts/verify.mjs   rights gate, duration bounds, manifests, pacing, streams
 scripts/sports-e2e.mjs  synthetic match clip → analysis → plan → renders (H.264/H.265)
+scripts/check-ffmpeg.mjs  prints resolved ffmpeg/ffprobe paths, versions, codecs, filters
 ```
 
 ## Testing
@@ -354,9 +355,47 @@ rights to whatever it produces.
 **"ffmpeg missing" / `spawn ffmpeg ENOENT`** — ffmpeg is not installed or not
 on `PATH`. Install it (see Requirements) and restart the server. If it is
 installed somewhere unusual, set `FFMPEG_BIN` (and usually `FFPROBE_BIN`) to the
-full executable path. On Windows the default is
-`C:\ffmpeg\bin\ffmpeg.exe`; on macOS Homebrew it is usually
-`/opt/homebrew/bin/ffmpeg`.
+full executable path. On macOS Homebrew it is usually `/opt/homebrew/bin/ffmpeg`.
+
+First run this to see exactly what the server found:
+
+```bash
+node scripts/check-ffmpeg.mjs
+```
+
+On Windows:
+
+```powershell
+winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements
+# close this PowerShell window, open a new one, then:
+where.exe ffmpeg
+ffmpeg -version
+```
+
+PATH is captured when a terminal starts, so a server started in the old window
+still cannot see a fresh install. If `where.exe` finds nothing but winget says
+the package is installed, point the app at the binaries directly:
+
+```powershell
+$ff = (Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages" -Directory -Filter "*FFmpeg*" |
+  ForEach-Object { Get-ChildItem $_.FullName -Recurse -Filter ffmpeg.exe } |
+  Select-Object -First 1).FullName
+$env:FFMPEG_BIN = $ff
+$env:FFPROBE_BIN = Join-Path (Split-Path $ff) 'ffprobe.exe'
+node server.mjs
+```
+
+Or, for a manual unzip such as `C:\ffmpeg\bin`:
+
+```powershell
+$env:FFMPEG_BIN = "C:\ffmpeg\bin\ffmpeg.exe"
+$env:FFPROBE_BIN = "C:\ffmpeg\bin\ffprobe.exe"
+node server.mjs
+```
+
+The server also searches Winget's `Links` and package folders, Scoop shims,
+Chocolatey's `bin`, `C:\ffmpeg\bin` and the usual Program Files locations, so
+a normal install is found without editing `PATH`.
 
 **Captions missing** — the font could not be found. Set `CAPTION_FONT` to a real
 `.ttf` path. Check `GET /api/capabilities` for the detected font.
